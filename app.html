@@ -54,7 +54,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .item[aria-current=true]{background:var(--bg);box-shadow:inset 3px 0 0 var(--cur)}
 .item small{display:block;color:var(--mute);font-size:12.5px}
 .dot{flex:none;width:12px;height:12px;border-radius:50%}
-.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.fail{background:var(--fail)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.fail{background:var(--fail)}.dot.bad{background:var(--mute)}
 .add{margin-top:10px;width:100%;border:1px dashed var(--line);background:none;border-radius:8px;padding:10px;cursor:pointer;min-height:44px;color:var(--cur);font-weight:600}
 .add-menu{display:none;flex-direction:column;gap:4px;margin-top:6px}
 .add-menu.open{display:flex}
@@ -76,7 +76,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .rhead input:hover,.rhead input:focus{border-bottom-color:var(--line);outline:none}
 .kind{color:var(--mute);font-size:14px}
 .verdict{font-family:"IBM Plex Sans Condensed",sans-serif;font-weight:700;font-size:17px;padding:6px 14px;border-radius:999px;color:#fff;white-space:nowrap}
-.verdict.ok{background:var(--ok)}.verdict.warn{background:var(--warn)}.verdict.fail{background:var(--fail)}
+.verdict.ok{background:var(--ok)}.verdict.warn{background:var(--warn)}.verdict.fail{background:var(--fail)}.verdict.bad{background:var(--mute)}
+.toHelp{display:none}
 .fig{position:relative;height:clamp(220px,32vh,320px);margin:14px 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .fig text{font:13px "IBM Plex Sans",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
@@ -114,6 +115,7 @@ button,input,select,textarea{font:inherit;color:inherit}
     <input id="cname" aria-label="Название конструкции" value="">
     <span class="kind" id="ckind"></span>
     <span class="verdict" id="verdict"></span>
+    <a class="toHelp" href="#helper">Спросить помощника</a>
   </div>
   <div class="fig"><svg id="scheme" role="img" aria-label="Расчётная схема"></svg></div>
   <div class="checks" id="checks"></div>
@@ -151,7 +153,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .hints button{font-size:12.5px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:5px 10px;cursor:pointer;min-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .hints{flex-direction:column;align-items:stretch}
 </style>
-<section class="chat" aria-label="Помощник">
+<section class="chat" id="helper" aria-label="Помощник">
   <header><h2>Помощник</h2><p>Модуль разбора задачи. Работает без интернета и понимает типовые формулировки. Все числа считает расчётное ядро.</p></header>
   <div class="log" id="log" aria-live="polite"></div>
   <div class="ask">
@@ -184,6 +186,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .rhead input{font-size:24px}
 .chk{grid-template-columns:minmax(0,1fr) auto}
 .chk .meter{grid-column:1/-1;grid-row:2}
+.toHelp{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border:1px solid var(--cur);color:var(--cur);border-radius:999px;text-decoration:none;font-weight:600;font-size:14px}
 }
 </style>
 
@@ -353,7 +356,8 @@ const HELPER = (CORE) => {
 
   function norm(t) {
     let s = ' ' + t.toLowerCase().replace(/ё/g, 'е') + ' ';
-    s = s.replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)\s*[x×х*]\s*(?=\d)/g, '$1x');
+    s = s.replace(/полметра/g, '0.5 м').replace(/полтора метра/g, '1.5 м').replace(/полтора/g, '1.5');
+    s = s.replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)\s+на\s+(?=\d)/g, '$1x').replace(/(\d)\s*[x×х*]\s*(?=\d)/g, '$1x');
     for (const [w, n] of Object.entries(NUMW)) s = s.replace(new RegExp('(^|[^а-я])' + w + '(?=\\s)', 'g'), '$1' + n);
     return s;
   }
@@ -379,8 +383,8 @@ const HELPER = (CORE) => {
     if (g) { const k = { 1: 1, 2: 2, 3: 3, 'перв': 1, 'втор': 2, 'трет': 3 }[g[1]]; p.mat = 'pine' + k; }
     else if (/брус|доск|сосн|дерев|ель /.test(s) && !p.mat) p.mat = 'pine2';
     // сечение
-    const sec = s.match(/(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(?:x(\d+(?:\.\d+)?))?(?!\s*(м(?![м])|метр))/);
-    if (sec && +sec[1] >= 15 && +sec[2] >= 15) {
+    const sec = [...s.matchAll(/(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(?:x(\d+(?:\.\d+)?))?(?!\s*(м(?![м])|метр))/g)].find(m => +m[1] >= 15 && +m[2] >= 15);
+    if (sec) {
       const a = +sec[1], b = +sec[2];
       if (sec[3] || p.mat === 'c245') {
         p.mat = 'c245';
@@ -449,7 +453,7 @@ const HELPER = (CORE) => {
     }
     if (type === 'beam') { if (!p.L) out.push('L'); if (!p.step) out.push('step'); if (!p.load) out.push('load'); }
     if (type === 'column') { if (!p.L) out.push('Lc'); if (!p.N) out.push('N'); }
-    if (type === 'tipping') { if (!p.G) out.push('G'); if (!p.a) out.push('a'); if (p.H == null) out.push('H'); if (!p.hH) out.push('hH'); }
+    if (type === 'tipping') { if (!p.G) out.push('G'); if (!p.a) out.push('a'); if (!p.H) out.push('H'); if (!p.hH) out.push('hH'); }
     if (type === 'hang') { if (!p.items || !p.items.length) out.push('items'); if (!p.cap) out.push('cap'); }
     return out;
   }
@@ -495,7 +499,7 @@ const HELPER = (CORE) => {
       for (const t of tries) {
         const q = { ...p, ...t }, r2 = CORE.run(type, q);
         if (r2.st === 'ok') {
-          const what = t.tube ? `трубу ${t.tube.replace(/x/g, '×')}` : t.step ? `шаг лаг ${fmt(t.step * 1000, 0)} мм при том же сечении` : `сечение ${q.b}×${q.h}`;
+          const what = t.tube ? `труба ${t.tube.replace(/x/g, '×')}` : t.step ? `шаг лаг ${fmt(t.step * 1000, 0)} мм при том же сечении` : `сечение ${q.b}×${q.h}`;
           return `Подойдёт ${what}: ${r2.checks.map(c => c.val).join(', ')}, запас есть. Напишите «давай», и я посчитаю этот вариант отдельно.` + '\u0000' + JSON.stringify(t);
         }
       }
@@ -565,7 +569,7 @@ const HELPER = (CORE) => {
     // ответ на заданный вопрос
     if (pending && pending.field) {
       const ex = extract(s, pending.type);
-      const strongNew = t && t !== pending.type && Object.keys(ex).length >= 2;
+      const strongNew = t && t !== pending.type && Object.keys(extract(s, t)).length >= 1;
       if (!strongNew) {
         const direct = Object.keys(ex).length ? ex : answerField(pending.field, s, pending.type);
         if (pending.field === 'items' && !ex.items) { const it = extract(s + ' ', 'hang'); if (it.items) direct.items = it.items; }
@@ -576,7 +580,9 @@ const HELPER = (CORE) => {
     if (t) return ask(t, extract(s, t));
     // уточнение к прошлому расчёту: «а если шаг 300», «а если 50×150»
     if (last) {
-      const ex = extract(s, last.type);
+      const REL = { beam: ['mat', 'b', 'h', 'tube', 'L', 'step', 'load', 'gf', 'lim', 'badTube'], column: ['mat', 'b', 'h', 'tube', 'L', 'N', 'mu', 'gf', 'fromKg', 'badTube'], tipping: ['G', 'a', 'H', 'hH', 'bal', 'aB', 'ht'], hang: ['items', 'cap', 'lines', 'kd'] }[last.type];
+      const ex0 = extract(s, last.type), ex = {}; Object.keys(ex0).filter(k => REL.includes(k)).forEach(k => { ex[k] = ex0[k]; });
+      if (!Object.keys(ex).length && Object.keys(ex0).length) return { text: `Это уточнение не подходит к последней конструкции («${last.name}»). Опишите новую конструкцию целиком.`, chips: ['Новая конструкция'] };
       if (Object.keys(ex).length) { const p = { ...last.p, ...ex }; if (ex.b || ex.tube) { delete p.badTube; } return finish(last.type, p); }
     }
     return { text: 'Не понял, какую конструкцию проверяем. ' + HELP, chips: ['Лаги станка', 'Стойка', 'Ширма на откосах', 'Подвес на штанкет'] };
@@ -590,7 +596,7 @@ const HELPER = (CORE) => {
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ST = { ok: 'Проходит', warn: 'На пределе', fail: 'Не проходит' };
+const ST = { ok: 'Проходит', warn: 'На пределе', fail: 'Не проходит', bad: 'Нет данных' };
 const DEF = {
   beam: { mat: 'pine2', b: 50, h: 100, tube: '60x40x2', L: 2, step: 0.5, load: 4, gf: 1.2, lim: 200 },
   column: { mat: 'pine2', b: 100, h: 100, tube: '40x40x2', L: 1.2, mu: 1, N: 5, gf: 1.2 },
@@ -613,7 +619,20 @@ let S;
 try { S = JSON.parse(localStorage.getItem('kolosnik-v1')); } catch (e) { S = null; }
 if (!S || !Array.isArray(S.list) || !S.list.length) S = { list: SEED, cur: 0 };
 const save = () => { try { localStorage.setItem('kolosnik-v1', JSON.stringify(S)); } catch (e) {} };
-const calc = c => { try { c.r = CORE.run(c.type, c.p); } catch (e) { c.r = { checks: [], st: 'fail', steps: ['Ошибка в исходных данных'] }; } return c; };
+const LBL = { L: 'пролёт или длина', step: 'шаг', load: 'нагрузка', gf: 'коэффициент надёжности', N: 'нагрузка N', G: 'масса', a: 'плечо веса', H: 'горизонтальная сила', hH: 'высота приложения силы', kd: 'коэффициент динамичности', lines: 'число канатов', cap: 'паспорт штанкета', b: 'ширина', h: 'высота', aB: 'плечо балласта', bal: 'балласт' };
+function invalid(c) {
+  const p = c.p, pos = { beam: ['L', 'step', 'load', 'gf'], column: ['L', 'N', 'gf'], tipping: ['G', 'a', 'H', 'hH'], hang: ['kd', 'lines', 'cap'] }[c.type].slice();
+  if ((c.type === 'beam' || c.type === 'column') && CORE.MAT[p.mat] && CORE.MAT[p.mat].kind === 'wood') pos.push('b', 'h');
+  const badK = pos.filter(k => !(+p[k] > 0));
+  if (c.type === 'tipping') ['bal', 'aB'].forEach(k => { if (!(+p[k] >= 0)) badK.push(k); });
+  if (c.type === 'hang' && (p.items || []).some(i => !(+i.kg >= 0))) badK.push('массы элементов');
+  return badK.map(k => LBL[k] || k).join(', ');
+}
+const calc = c => {
+  const bad = invalid(c);
+  if (bad) { c.r = { type: c.type, sec: '', checks: [], st: 'bad', steps: ['Проверьте исходные данные, нужно значение больше нуля: ' + bad + '.'], key: {} }; return c; }
+  try { c.r = CORE.run(c.type, c.p); } catch (e) { c.r = { type: c.type, sec: '', checks: [], st: 'bad', steps: ['Ошибка в исходных данных'], key: {} }; } return c;
+};
 S.list.forEach(calc);
 const cur = () => S.list[S.cur];
 
@@ -660,6 +679,7 @@ function drawScheme() {
   const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
   const c = cur(), p = c.p, r = c.r, ink = 'var(--ink)', red = 'var(--fail)', cu = 'var(--cur)';
   const st = { ok: 'var(--ok)', warn: 'var(--warn)', fail: 'var(--fail)' }[r.st];
+  if (r.st === 'bad') { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">Введите исходные данные больше нуля</text>`; return; }
   let g = '';
   if (c.type === 'beam') {
     const x0 = W * 0.12, x1 = W * 0.88, y = H * 0.44, mid = (x0 + x1) / 2;
@@ -770,6 +790,7 @@ async function makeDocx(c) {
 }
 $('repBtn').onclick = async () => {
   const c = cur(), m = $('repMsg');
+  if (c.r.st === 'bad') { m.textContent = 'Сначала исправьте исходные данные.'; return; }
   if (!window.JSZip) { m.textContent = 'Не загрузилась библиотека для Word. Используйте «Копировать отчёт».'; return; }
   try { const blob = await makeDocx(c); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Отчёт ${c.name.replace(/×/g, 'x').replace(/,/g, '').replace(/[^\p{L}\p{N} .-]/gu, ' ').replace(/\s+/g, ' ').trim()}.docx`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); m.textContent = 'Отчёт сохранён.'; }
   catch (e) { m.textContent = 'Не удалось сохранить файл.'; }
