@@ -349,7 +349,7 @@ const HELPER = (CORE) => {
   const ST = { ok: 'проходит', warn: 'на пределе', fail: 'не проходит' };
   const fmt = (x, d = 2) => (+x).toLocaleString('ru-RU', { maximumFractionDigits: d });
   const N = '(\\d+(?:\\.\\d+)?)';
-  const U = '\\s*(мм|см|метр\\w*|м)?(?![а-яё])';
+  const U = '\\s*(мм|см|метр[а-яa-z0-9]*|м)?(?![а-яё])';
 
   function norm(t) {
     let s = ' ' + t.toLowerCase().replace(/ё/g, 'е') + ' ';
@@ -362,9 +362,9 @@ const HELPER = (CORE) => {
   const grab = (s, re) => { const m = s.match(re); return m || null; };
 
   function detectType(s) {
-    if (/пол[её]т|летит|летает|подъем\w* (артист|актер|человек|людей)|поднима\w* (артист|актер|человек|людей)|трюк|механизм|лебедк/.test(s)) return 'out';
+    if (/пол[её]т|летит|летает|подъем[а-яa-z0-9]* (артист|актер|человек|людей)|поднима[а-яa-z0-9]* (артист|актер|человек|людей)|трюк|механизм|лебедк/.test(s)) return 'out';
     if (/штанкет|подвес|вешаем|повесить|висит|паспорт/.test(s)) return 'hang';
-    if (/ширм|стенк|откос|опрокид|балласт|опира|падуг\w* на пол/.test(s)) return 'tipping';
+    if (/ширм|стенк|откос|опрокид|балласт|опира|падуг[а-яa-z0-9]* на пол/.test(s)) return 'tipping';
     if (/стойк|колонн|сжат/.test(s)) return 'column';
     if (/лаг|балк|ригел|косоур|настил|станок|станк|подиум|пролет|площадк/.test(s)) return 'beam';
     return null;
@@ -372,9 +372,10 @@ const HELPER = (CORE) => {
 
   function extract(s, type) {
     const p = {};
+    if (type === 'beam') { const k = [['косоур', 'Косоур'], ['ригел', 'Ригель'], ['балк', 'Балка']].find(([w]) => s.includes(w)); if (k) p.__kind = k[1]; }
     // материал
     if (/труб|стал|металл|профил/.test(s)) p.mat = 'c245';
-    const g = grab(s, /(1|2|3|перв|втор|трет)\w*\s*сорт/) || grab(s, /сорт\w*\s*(1|2|3)/);
+    const g = grab(s, /(1|2|3|перв|втор|трет)[а-яa-z0-9]*\s*сорт/) || grab(s, /сорт[а-яa-z0-9]*\s*(1|2|3)/);
     if (g) { const k = { 1: 1, 2: 2, 3: 3, 'перв': 1, 'втор': 2, 'трет': 3 }[g[1]]; p.mat = 'pine' + k; }
     else if (/брус|доск|сосн|дерев|ель /.test(s) && !p.mat) p.mat = 'pine2';
     // сечение
@@ -393,24 +394,24 @@ const HELPER = (CORE) => {
     if ((m = grab(s, new RegExp('шаг\\D{0,14}?' + N + U)))) p.step = len(m[1], m[2] && m[2] !== 'мм' && m[2] !== 'см' ? 'м' : m[2]);
     if ((m = grab(s, new RegExp(N + '\\s*кпа')))) p.load = +m[1];
     if ((m = grab(s, new RegExp(N + '\\s*кн')))) { if (type === 'column') p.N = +m[1]; else p.H = +m[1]; }
-    if ((m = grab(s, /коэф\w*\s*динам\w*\D{0,5}?(\d+(?:\.\d+)?)/))) p.kd = +m[1];
+    if ((m = grab(s, /коэф[а-яa-z0-9]*\s*динам[а-яa-z0-9]*\D{0,5}?(\d+(?:\.\d+)?)/))) p.kd = +m[1];
     if (type === 'column') {
-      if ((m = grab(s, new RegExp('(длин\\w*|высот\\w*)\\D{0,10}?' + N + U)))) p.L = len(m[2], m[3] && m[3] !== 'мм' && m[3] !== 'см' ? 'м' : m[3]);
+      if ((m = grab(s, new RegExp('(длин[а-яa-z0-9]*|высот[а-яa-z0-9]*)\\D{0,10}?' + N + U)))) p.L = len(m[2], m[3] && m[3] !== 'мм' && m[3] !== 'см' ? 'м' : m[3]);
       if (p.N == null && (m = grab(s, new RegExp(N + '\\s*(кг|т)(?![а-я])')))) { p.N = +m[1] * (m[2] === 'т' ? 1000 : 1) * 9.81 / 1000; p.fromKg = true; }
       if (/консол/.test(s)) p.mu = 2; else if (/заделк|защемл/.test(s)) p.mu = 0.7; else if (/шарнир/.test(s)) p.mu = 1;
     }
     if (type === 'tipping') {
-      if ((m = grab(s, new RegExp('(откос\\w*|вынос\\w*|плеч\\w*)\\D{0,10}?' + N + U)))) { p.a = len(m[2], m[3] && m[3] !== 'мм' && m[3] !== 'см' ? 'м' : m[3]); }
+      if ((m = grab(s, new RegExp('(откос[а-яa-z0-9]*|вынос[а-яa-z0-9]*|плеч[а-яa-z0-9]*)\\D{0,10}?' + N + U)))) { p.a = len(m[2], m[3] && m[3] !== 'мм' && m[3] !== 'см' ? 'м' : m[3]); }
       if ((m = grab(s, new RegExp('на\\s+высоте\\s+' + N + U)))) p.hH = len(m[1], m[2] && m[2] !== 'мм' && m[2] !== 'см' ? 'м' : m[2]);
-      if ((m = grab(s, new RegExp('(ширм\\w*|стенк\\w*|ферм\\w*|высот\\w*)\\D{0,8}?' + N + '\\s*(м|метр\\w*)(?![а-я])'))) && !/на\s+высоте/.test(m[0])) p.ht = +m[2];
-      if ((m = grab(s, new RegExp('балласт\\w*\\D{0,10}?' + N + '\\s*кг')))) p.bal = +m[1];
+      if ((m = grab(s, new RegExp('(ширм[а-яa-z0-9]*|стенк[а-яa-z0-9]*|ферм[а-яa-z0-9]*|высот[а-яa-z0-9]*)\\D{0,8}?' + N + '\\s*(м|метр[а-яa-z0-9]*)(?![а-я])'))) && !/на\s+высоте/.test(m[0])) p.ht = +m[2];
+      if ((m = grab(s, new RegExp('балласт[а-яa-z0-9]*\\D{0,10}?' + N + '\\s*кг')))) p.bal = +m[1];
       const kgs = [...s.matchAll(new RegExp(N + '\\s*кг', 'g'))].filter(x => !s.slice(Math.max(0, x.index - 16), x.index).includes('балласт'));
       if (kgs.length) p.G = +kgs[0][1];
     }
     if (type === 'hang') {
       let t = s;
-      if ((m = grab(t, /(паспорт\w*|грузопод\w*|выдерживает)\D{0,14}?(\d+(?:\.\d+)?)\s*(кг|т)?/))) { p.cap = +m[2] * (m[3] === 'т' ? 1000 : 1); t = t.replace(m[0], ' '); }
-      if ((m = grab(t, /(\d+)\s*канат/)) || (m = grab(t, /канат\w*\D{0,4}(\d+)/))) p.lines = +m[1];
+      if ((m = grab(t, /(паспорт[а-яa-z0-9]*|грузопод[а-яa-z0-9]*|выдерживает)\D{0,14}?(\d+(?:\.\d+)?)\s*(кг|т)?/))) { p.cap = +m[2] * (m[3] === 'т' ? 1000 : 1); t = t.replace(m[0], ' '); }
+      if ((m = grab(t, /(\d+)\s*канат/)) || (m = grab(t, /канат[а-яa-z0-9]*\D{0,4}(\d+)/))) p.lines = +m[1];
       const STOP = new Set(['на', 'и', 'штанкет', 'штанкете', 'вешаем', 'повесим', 'висит', 'весом', 'массой', 'а', 'еще', 'также', 'плюс', 'с', 'по', 'к', 'них', 'там', 'будет', 'будут', 'нужно', 'надо', 'повесить']);
       const items = [];
       for (const x of t.matchAll(/([а-яa-z\- ]{0,40}?)\s*(\d+(?:\.\d+)?)\s*кг/g)) {
@@ -454,7 +455,7 @@ const HELPER = (CORE) => {
   }
   // ответ одним числом на заданный вопрос
   function answerField(field, s, type) {
-    const p = {}, m = s.match(new RegExp(N + '\\s*(мм|см|метр\\w*|м|кпа|кн|кг|т)?(?![а-я])'));
+    const p = {}, m = s.match(new RegExp(N + '\\s*(мм|см|метр[а-яa-z0-9]*|м|кпа|кн|кг|т)?(?![а-я])'));
     if (field === 'mat') { if (/труб|стал|металл/.test(s)) p.mat = 'c245'; else { const g = s.match(/(1|2|3|перв|втор|трет)/); p.mat = 'pine' + (g ? { 1: 1, 2: 2, 3: 3, 'перв': 1, 'втор': 2, 'трет': 3 }[g[1]] : 2); } return p; }
     if (!m) return p;
     const v = +m[1], u = m[2];
@@ -472,7 +473,7 @@ const HELPER = (CORE) => {
   }
 
   function nameFor(type, p) {
-    if (type === 'beam') return `Лаги ${p.mat === 'c245' ? 'труба ' + p.tube.replace(/x/g, '×') : p.b + '×' + p.h}, пролёт ${fmt(p.L)} м`;
+    if (type === 'beam') return `${p.__kind || 'Лаги'} ${p.mat === 'c245' ? 'труба ' + p.tube.replace(/x/g, '×') : p.b + '×' + p.h}, пролёт ${fmt(p.L)} м`;
     if (type === 'column') return `Стойка ${p.mat === 'c245' ? 'труба ' + p.tube.replace(/x/g, '×') : p.b + '×' + p.h}, ${fmt(p.L)} м`;
     if (type === 'tipping') return `Декорация ${fmt(p.G)} кг на откосах`;
     return `Штанкет: ${p.items.map(i => i.name.toLowerCase()).join(', ')}`.slice(0, 48);
@@ -519,13 +520,14 @@ const HELPER = (CORE) => {
     if (type === 'column' && p0.fromKg) notes.push('масса переведена в силу: 1 кг ≈ 9,81 Н');
     if (type === 'hang' && p0.kd == null) notes.push('коэффициент динамичности 1,2');
     if (type === 'hang' && p0.lines == null) notes.push('5 канатов');
-    delete p.fromKg; delete p.badTube;
-    const r = CORE.run(type, p), name = p0.__name || nameFor(type, p);
+    const kind = p.__kind; delete p.fromKg; delete p.badTube;
+    const r = CORE.run(type, p), name = p0.__name || nameFor(type, { ...p, __kind: kind });
+    delete p.__kind;
     delete p.__name;
     last = { type, p, name }; pending = null;
     const lines = r.checks.map(c => `${c.name}: ${c.val} при ${c.lim}` + (type === 'tipping' ? '' : ` (${Math.round(c.u * 100)}%)`));
     let adv = advice(type, p, r); offer = null;
-    if (adv.includes('\u0000')) { const [txt, js] = adv.split('\u0000'); adv = txt; offer = { type, p: { ...p, ...JSON.parse(js) } }; }
+    if (adv.includes('\u0000')) { const [txt, js] = adv.split('\u0000'); adv = txt; offer = { type, p: { ...p, ...JSON.parse(js), __kind: kind } }; }
     let text = `${name}: ${ST[r.st]}.\n${lines.join('\n')}` + (adv ? `\n\n${adv}` : '') + (notes.length ? `\n\nПринял по умолчанию: ${notes.join(', ')}. Их можно поменять в форме.` : '');
     if (first) { text += '\n\nЭто черновой расчёт, перед применением его должен проверить специалист.'; first = false; }
     return { text, chips: offer ? ['Давай', 'Новая конструкция'] : ['Новая конструкция'], calc: { type, name, p } };
@@ -554,7 +556,7 @@ const HELPER = (CORE) => {
   function reply(text) {
     const s = norm(text);
     if (/^\s*(помощ|помоги|что (ты )?умеешь|help|справк)/.test(s)) return { text: HELP, chips: ['Лаги станка', 'Стойка', 'Ширма на откосах', 'Подвес на штанкет'] };
-    if (/нов\w* конструкц|заново|сброс|отмен/.test(s)) { pending = null; offer = null; return { text: 'Хорошо, начнём заново. Что проверяем?', chips: ['Лаги станка', 'Стойка', 'Ширма на откосах', 'Подвес на штанкет'] }; }
+    if (/нов[а-яa-z0-9]* конструкц|заново|сброс|отмен/.test(s)) { pending = null; offer = null; return { text: 'Хорошо, начнём заново. Что проверяем?', chips: ['Лаги станка', 'Стойка', 'Ширма на откосах', 'Подвес на штанкет'] }; }
     if (offer && /^\s*(давай|да|ок|хорошо|посчитай|считай)/.test(s)) { const o = offer; offer = null; return finish(o.type, o.p); }
     const t = detectType(s);
     if (t === 'out') { pending = null; return { text: 'Полёты артистов, подъём людей, трюковые конструкции и механизмы я не считаю: для них нужен отдельный инженерный проект. Могу помочь собрать исходные данные для инженера: массы, размеры, схему крепления.', chips: ['Новая конструкция'] }; }
